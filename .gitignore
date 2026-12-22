@@ -1,0 +1,21 @@
+# Dependencias
+node_modules/
+
+# Secretos y claves - nunca al repo
+.env
+*.keystore
+firma/
+
+# Bases de datos y archivos generados en runtime
+backend/data/
+backend/uploads/
+
+# Salidas de build
+dist/
+*.apk
+app/android/app/build/
+app/android/.gradle/
+app/android/local.properties
+
+# Sistema
+.DS_Store

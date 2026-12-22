@@ -1,0 +1,114 @@
+// ═══════════════════════════════════════════════════════════
+// VideoTrack — Catálogo de modelos y tarifas (en créditos)
+//
+// 1 crédito = US$0.01 de referencia. Los precios de los modelos
+// simulados replican las tarifas REALES de los proveedores para que
+// la economía de la app ya se comporte como el mundo real:
+//   · Seedance 2.6 Flash 720p ≈ $0.10/s  → 10 créditos/s
+//   · Seedance 1 Pro Fast   ≈ $0.06/s  →  6 créditos/s
+//   · Seedance 2.5 Pro 720p ≈ $0.23/s  → 23 créditos/s
+//   · Seedream 4 (imagen)   ≈ $0.03    →  3 créditos
+// Cuando se conecte el proveedor real, basta con mantener esta tabla
+// sincronizada; la lógica de consumo no cambia.
+// ═══════════════════════════════════════════════════════════
+
+import {ApiError} from '../middleware/auth.js';
+
+const CATALOGO = [
+  {
+    id: 'sim-seedance-flash',
+    tipo: 'video',
+    proveedor: 'simulado',
+    nombre: 'Seedance 2.6 Flash (simulado)',
+    descripcion: 'Calidad alta con audio nativo. El equilibrio precio/calidad.',
+    resoluciones: ['480p', '720p'],
+    duraciones: [5, 10, 15],
+    modos: ['texto', 'imagen', 'referencia', 'plantilla'],
+    creditosPorSegundo: {'480p': 5, '720p': 10},
+    // Multiplicador por modo (los modos con entrada extra consumen más GPU).
+    multiplicadorModo: {texto: 1, imagen: 1.2, referencia: 1.5, plantilla: 4},
+  },
+  {
+    id: 'sim-seedance-pro',
+    tipo: 'video',
+    proveedor: 'simulado',
+    nombre: 'Seedance 2.5 Pro (simulado)',
+    descripcion: 'Máxima calidad cinematográfica, hasta 4K real. Modo cine.',
+    resoluciones: ['480p', '720p', '1080p'],
+    duraciones: [5, 10, 15],
+    modos: ['texto', 'imagen', 'referencia', 'plantilla'],
+    creditosPorSegundo: {'480p': 11, '720p': 23, '1080p': 41},
+    multiplicadorModo: {texto: 1, imagen: 1.2, referencia: 1.5, plantilla: 4},
+  },
+  {
+    id: 'sim-seedance-fast',
+    tipo: 'video',
+    proveedor: 'simulado',
+    nombre: 'Seedance 1 Pro Fast (simulado)',
+    descripcion: 'Rápido y barato. Ideal para borradores.',
+    resoluciones: ['480p', '720p'],
+    duraciones: [5, 10, 15],
+    modos: ['texto', 'imagen', 'referencia'],
+    creditosPorSegundo: {'480p': 3, '720p': 6},
+    multiplicadorModo: {texto: 1, imagen: 1.2, referencia: 1.5},
+  },
+  {
+    id: 'sim-seedream-4',
+    tipo: 'imagen',
+    proveedor: 'simulado',
+    nombre: 'Seedream 4 (simulado)',
+    descripcion: 'Imágenes fotorrealistas a partir de texto o foto de referencia.',
+    resoluciones: ['1024x1024', '1280x720', '720x1280'],
+    modos: ['texto', 'imagen'],
+    creditos: {'1024x1024': 3, '1280x720': 4, '720x1280': 4},
+    multiplicadorModo: {texto: 1, imagen: 1.2},
+  },
+];
+
+export function listarModelos() {
+  return CATALOGO;
+}
+
+export function buscarModelo(id) {
+  return CATALOGO.find(m => m.id === id) ?? null;
+}
+
+/**
+ * Costo en créditos de una generación.
+ * Video: creditosPorSegundo[resolucion] × duracion × multiplicadorModo.
+ * Imagen: creditos[resolucion] × multiplicadorModo.
+ */
+export function calcularCosto({tipo, modeloId, resolucion, duracion = 5, modo = 'texto'}) {
+  const modelo = buscarModelo(modeloId);
+  if (!modelo) throw new ApiError(400, `Modelo desconocido: ${modeloId}`);
+  if (modelo.tipo !== tipo) throw new ApiError(400, `El modelo ${modeloId} no es de tipo ${tipo}`);
+  if (!modelo.resoluciones.includes(resolucion)) {
+    throw new ApiError(400, `Resolución ${resolucion} no soportada por ${modeloId}`);
+  }
+  if (modelo.modos && !modelo.modos.includes(modo)) {
+    throw new ApiError(400, `Modo ${modo} no soportado por ${modeloId}`);
+  }
+  const mult = modelo.multiplicadorModo?.[modo] ?? 1;
+  let creditos;
+  if (tipo === 'video') {
+    if (!modelo.duraciones.includes(duracion)) {
+      throw new ApiError(400, `Duración ${duracion}s no soportada por ${modeloId}`);
+    }
+    creditos = Math.round(modelo.creditosPorSegundo[resolucion] * duracion * mult);
+  } else {
+    creditos = Math.round(modelo.creditos[resolucion] * mult);
+  }
+  return Math.max(1, creditos);
+}
+
+/** Catálogo público para la app (precios incluidos). */
+export function catalogoPublico() {
+  return CATALOGO.map(m => ({
+    id: m.id, tipo: m.tipo, proveedor: m.proveedor, nombre: m.nombre,
+    descripcion: m.descripcion, resoluciones: m.resoluciones,
+    ...(m.duraciones ? {duraciones: m.duraciones} : {}),
+    modos: m.modos,
+    // Costo base (modo texto, resolución mínima) para mostrar en listas.
+    costoBase: calcularCosto({tipo: m.tipo, modeloId: m.id, resolucion: m.resoluciones[0], duracion: m.duraciones?.[0] ?? 5, modo: 'texto'}),
+  }));
+}
