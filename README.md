@@ -78,11 +78,25 @@ El repositorio **no incluye** el keystore ni sus claves (por seguridad). Para fi
 
 Los PNG (iconos y splash) y `gradle-wrapper.jar` viajan en el repo codificados en base64 (`app/android/herramientas/binarios/`) con verificacion SHA-256 por archivo, para que un solo comando los deje exactos en su lugar tras clonar.
 
-## APK v1.0 oficial
+## Actualizaciones automáticas
 
-- Archivo: `videotrack-v1.0.apk`
-- SHA-256: `5351263c0d290cb26bf8e7c2462bb1a9fc18125e166fe1837ffe8485d24f9864`
-- Firma: esquemas v1 + v2 (verificados con apksigner), keystore propio (`videotrack`, alias `videotrack`)
+Desde la **v1.1.0** la app se actualiza sola:
+
+- Al abrirla, consulta en silencio el último release público de este repositorio (`releases/latest`).
+- Si hay una versión más nueva, muestra una tarjeta con las novedades y un botón de descarga.
+- El botón abre el APK del release en el navegador; Android lo instala encima sin perder datos (misma firma).
+- También se puede buscar manualmente desde **Configuración → Actualización de la app**.
+
+Para publicar una versión nueva: subir `version` en `app/package.json` y `versionCode`/`versionName` en `app/android/app/build.gradle`, compilar y crear un release con el APK adjunto.
+
+## APKs oficiales
+
+| Versión | Archivo | SHA-256 |
+| --- | --- | --- |
+| 1.1.0 | `videotrack-v1.1.0.apk` | `1928536d4f3a557df485ad820d4483330f802cf60c6a6590981217e5a1c27c5f` |
+| 1.0 | `videotrack-v1.0.apk` | `51961c81d5ac478271e172c84d5921bb70e06983ee535e11575ba29378d61317` |
+
+Firma: esquemas v1 + v2/v3, keystore propio (`videotrack`, alias `videotrack`). La v1.1.0 se instala encima de la v1.0 sin desinstalar (mismo certificado).
 
 ## Seguridad
 

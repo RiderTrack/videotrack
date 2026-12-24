@@ -10,6 +10,7 @@ import {AuthProvider, useAuth} from './core/auth';
 import {CreditosProvider, useCreditos} from './core/creditos';
 import {ToastProvider} from './core/toast';
 import {BottomNav, PESTANAS} from './components/layout';
+import AvisoActualizacion from './components/AvisoActualizacion';
 
 import Bienvenida from './views/Bienvenida';
 import Login from './views/Login';
@@ -120,6 +121,7 @@ function Marco() {
 export default function App() {
   return (
     <ToastProvider>
+      <AvisoActualizacion />
       <AuthProvider>
         <CreditosProvider>
           <Marco />

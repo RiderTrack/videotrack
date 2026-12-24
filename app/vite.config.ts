@@ -1,3 +1,4 @@
+import {readFileSync} from 'fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
@@ -10,6 +11,12 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     base: './',
+    // Versión de la app inyectada en build time desde package.json;
+    // la compara el sistema de auto-actualización contra el último
+    // release de GitHub.
+    define: {
+      __APP_VERSION__: JSON.stringify(JSON.parse(readFileSync('package.json', 'utf8')).version),
+    },
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {

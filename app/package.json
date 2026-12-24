@@ -1,7 +1,8 @@
 {
   "name": "videotrack-app",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.1.0",
+  "versionCode": 2,
   "type": "module",
   "scripts": {
     "dev": "vite --port=3320 --host=0.0.0.0",
@@ -12,6 +13,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",
+    "@capacitor/browser": "^6.0.6",
     "@capacitor/core": "^6.0.0",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",
@@ -27,5 +29,8 @@
     "@types/react-dom": "^19",
     "tailwindcss": "^4.1.14",
     "typescript": "~5.8.2"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true
   }
 }

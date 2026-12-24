@@ -4,12 +4,14 @@
 // ═══════════════════════════════════════════════════════════
 
 import {useEffect, useState} from 'react';
-import {CheckCircle2, Server, Wifi, WifiOff, XCircle} from 'lucide-react';
+import {CheckCircle2, RefreshCw, Server, Wifi, WifiOff, XCircle} from 'lucide-react';
 import {useNav} from '../App';
 import {useAuth} from '../core/auth';
 import {probarServidor, setUrlServidor, urlServidor} from '../core/api';
+import {type InfoActualizacion, verificarActualizacion, VERSION_APP} from '../core/actualizaciones';
 import {Header} from '../components/layout';
 import {Boton, Campo, Tarjeta} from '../components/ui';
+import ModalActualizacion from '../components/ModalActualizacion';
 
 export default function Configuracion() {
   const {volver} = useNav();
@@ -17,6 +19,9 @@ export default function Configuracion() {
   const [url, setUrl] = useState(urlServidor());
   const [probando, setProbando] = useState(false);
   const [estado, setEstado] = useState<boolean | null>(null);
+  const [buscandoActualizacion, setBuscandoActualizacion] = useState(false);
+  const [alDia, setAlDia] = useState(false);
+  const [actualizacion, setActualizacion] = useState<InfoActualizacion | null>(null);
 
   useEffect(() => {
     probarServidor().then(setEstado);
@@ -32,6 +37,15 @@ export default function Configuracion() {
   const guardarYProbar = async () => {
     setUrlServidor(url.trim());
     await probar();
+  };
+
+  const buscarActualizacion = async () => {
+    setBuscandoActualizacion(true);
+    setAlDia(false);
+    const info = await verificarActualizacion();
+    setBuscandoActualizacion(false);
+    if (info) setActualizacion(info);
+    else setAlDia(true);
   };
 
   return (
@@ -94,17 +108,42 @@ export default function Configuracion() {
           </p>
         </Tarjeta>
 
+        {/* Actualización de la app */}
+        <Tarjeta className="mt-3">
+          <div className="mb-3 flex items-center gap-1.5 text-xs font-bold tracking-wide text-texto2"><RefreshCw size={13} /> ACTUALIZACIÓN DE LA APP</div>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs text-texto2">Versión instalada</p>
+              <p className="text-sm font-bold">v{VERSION_APP}</p>
+            </div>
+            <Boton variante="secundario" onClick={buscarActualizacion} cargando={buscandoActualizacion}>
+              <RefreshCw size={14} /> Buscar
+            </Boton>
+          </div>
+          {alDia && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-exito">
+              <CheckCircle2 size={14} /> Ya tenés la última versión
+            </p>
+          )}
+          <p className="mt-2 text-[11px] leading-snug text-texto2">
+            VideoTrack revisa solo si hay una versión nueva cada vez que abrís la app y te avisa en pantalla. También podés buscarla cuando quieras.
+          </p>
+        </Tarjeta>
+
         {/* Acerca de */}
         <Tarjeta className="mt-3">
           <div className="mb-2 text-xs font-bold tracking-wide text-texto2">ACERCA DE</div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-xs">
-            <span className="text-texto2">Versión</span><span className="text-right font-semibold">0.1.0 (esqueleto)</span>
+            <span className="text-texto2">Versión</span><span className="text-right font-semibold">v{VERSION_APP} · auto-actualizable</span>
             <span className="text-texto2">App</span><span className="text-right font-semibold">React 19 + Capacitor 6</span>
             <span className="text-texto2">Backend</span><span className="text-right font-semibold">Node 22 + SQLite</span>
             <span className="text-texto2">Familia</span><span className="text-right font-semibold">Track · RiderTrack</span>
           </div>
         </Tarjeta>
       </div>
+      {actualizacion && (
+        <ModalActualizacion info={actualizacion} onCerrar={() => setActualizacion(null)} />
+      )}
     </div>
   );
 }
