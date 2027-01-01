@@ -17,7 +17,11 @@ export function crearConfig(overrides = {}) {
     // Secreto JWT: en producción definir JWT_SECRET. Si se usa el default
     // de desarrollo, el backend imprime una advertencia al arrancar.
     jwtSecret: process.env.JWT_SECRET ?? 'videotrack-dev-secret-cambiar',
-    tokenExpira: process.env.JWT_EXPIRA ?? '7d',
+    // Expiración del JWT: default generoso (90 días) para que la
+    // sesión de la app NO se pierda cada semana (antes: 7d → el
+    // usuario tenía que volver a entrar seguido). Si querés otra
+    // duración, definí JWT_EXPIRA en el .env del servidor.
+    tokenExpira: process.env.JWT_EXPIRA ?? '90d',
     dbPath: process.env.DB_PATH ?? path.join(__dirname, '..', 'data', 'videotrack.db'),
     uploadsDir: process.env.UPLOADS_DIR ?? path.join(__dirname, '..', 'uploads'),
     // Frontend web (dist de Vite): si está definido, el mismo servidor
