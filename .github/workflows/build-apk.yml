@@ -64,12 +64,15 @@ jobs:
 
       # 🏷️ Versión: versionName desde package.json y versionCode
       # monotónico (minutos desde epoch — sube 1 por minuto, cabe en 32 bits).
-      - name: Configure version
+      - name: Configure version + JDK para Gradle
         run: |
           VERSION=$(node -p "require('./app/package.json').version")
           VERSION_CODE=$(( $(date -u +%s) / 60 ))
           sed -i "s/versionCode [0-9]*/versionCode $VERSION_CODE/; s/versionName \"[0-9.]*\"/versionName \"$VERSION\"/" app/android/app/build.gradle
-          echo "✅ versionName $VERSION / versionCode $VERSION_CODE"
+          # JDK del runner para Gradle (el gradle.properties ya no viaja
+          # con una ruta local de tu máquina)
+          printf 'org.gradle.java.home=%s\n' "$JAVA_HOME" >> app/android/gradle.properties
+          echo "✅ versionName $VERSION / versionCode $VERSION_CODE / JDK: $JAVA_HOME"
 
       # 🔑 KEYSTORE ESTABLE de la familia Track — vive en signing/ (patrón
       # WinTrack/PowerTrack/SpeedTrack). Con la clave siempre disponible en
