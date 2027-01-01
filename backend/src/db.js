@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS generaciones (
   estado          TEXT NOT NULL DEFAULT 'encolado'
                   CHECK (estado IN ('encolado','procesando','exitoso','fallido','cancelado')),
   creditos_costo  INTEGER NOT NULL,
+  costo_usd       REAL,                       -- $ reales que cobró Replicate (si aplica)
   proveedor_job_id TEXT,
   error           TEXT,
   resultado       TEXT,                       -- JSON (poster, url, metadata)
@@ -88,6 +89,14 @@ export function crearDb(dbPath) {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec(ESQUEMA);
+  // Migración suave: DBs creadas antes de la columna costo_usd (costo
+  // real en dólares que cobró Replicate por cada generación).
+  try {
+    const columnas = db.prepare('PRAGMA table_info(generaciones)').all().map(c => c.name);
+    if (!columnas.includes('costo_usd')) {
+      db.exec('ALTER TABLE generaciones ADD COLUMN costo_usd REAL;');
+    }
+  } catch { /* esquema nuevo: ya viene la columna */ }
   return db;
 }
 

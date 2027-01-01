@@ -49,6 +49,11 @@ export default function Recargar() {
             Modo esqueleto: la recarga se acredita al instante SIN cobro real. La pasarela de pago
             (Stripe / MercadoPago) se conecta después sin cambiar esta pantalla.
           </p>
+          <p className="mt-1.5 text-[11px] leading-snug text-texto2">
+            💵 IMPORTANTE: los créditos son referencia interna (1 cr = $0.01). Cuando generás video
+            con un modelo REAL, el cargo en dólares se hace sobre tu saldo de Replicate
+            (replicate.com/account/billing) — la app te muestra el monto exacto en cada detalle.
+          </p>
         </div>
 
         <div className="flex flex-col gap-2.5">

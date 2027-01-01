@@ -48,7 +48,8 @@ function simularFetch(guion) {
     if (u.includes('/v1/predictions/pred_123')) {
       const estado = typeof guion === 'function' ? guion(paso) : guion;
       if (estado?.descargar) {
-        return respuesta(200, {id: 'pred_123', status: 'succeeded', output: 'https://cdn.replicate.fake/video.mp4'});
+        // Replicate informa en `cost` los dólares REALES cobrados.
+        return respuesta(200, {id: 'pred_123', status: 'succeeded', output: 'https://cdn.replicate.fake/video.mp4', cost: estado.costoUsd ?? 0.5});
       }
       return respuesta(200, {id: 'pred_123', status: estado.status, logs: estado.logs, error: estado.error});
     }
@@ -144,13 +145,17 @@ test('catálogo: los modelos reales aparecen solo con Replicate conectado', asyn
 
     await cliente.req('/api/admin/proveedores/replicate/token', {metodo: 'PUT', token, cuerpo: {token: TOKEN_OK}});
 
-    // Conectado: aparecen Seedance 2.6 Flash, Seedance 2.0 Pro y Seedream 4.
+    // Conectado: SOLO Seedance 2.6 Flash, Seedance 2.0 Pro y Seedream 4
+    // (los simulados se ocultan: con token conectado, video real).
     const despues = (await cliente.req('/api/generaciones/modelos', {token})).datos;
-    assert.equal(despues.modelos.length, 7);
+    assert.equal(despues.modelos.length, 3);
     const reales = despues.modelos.filter(m => m.proveedor === 'replicate');
     assert.deepEqual(reales.map(m => m.id).sort(),
       ['rep-seedance-flash', 'rep-seedance-pro', 'rep-seedream-4']);
     assert.equal(reales.find(m => m.id === 'rep-seedance-flash').costoBase, 50); // 720p × 5s × 10 cr/s
+    // Con el costo real en dólares alongside los créditos.
+    assert.equal(reales.find(m => m.id === 'rep-seedance-flash').costoBaseUsd, 0.5);
+    assert.equal(reales.find(m => m.id === 'rep-seedance-flash').esSimulado, false);
   } finally {
     await cerrar(); sim.restaurar();
   }
@@ -220,6 +225,8 @@ test('generación real end-to-end: Seedance 2.6 Flash 720p 5s → MP4 + costo ex
     assert.equal(gen.resultado.resolucion, '720p');
     assert.equal(gen.resultado.simulado, false);
     assert.ok(Number.isInteger(gen.resultado.semilla));
+    // 💵 El costo REAL cobrado por Replicate queda registrado y visible.
+    assert.equal(gen.costoUsd, 0.5);
 
     // El MP4 quedó guardado en el servidor.
     const archivo = `/tmp/videotrack-test-uploads${gen.resultado.video.replace('/archivos', '')}`;

@@ -44,6 +44,7 @@ export default function Crear() {
   const [duracion, setDuracion] = useState(5);
   const [resolucion, setResolucion] = useState('');
   const [costo, setCosto] = useState<number | null>(null);
+  const [costoUsd, setCostoUsd] = useState<number | null>(null);
   const [cotizando, setCotizando] = useState(false);
   const [generando, setGenerando] = useState(false);
 
@@ -97,8 +98,8 @@ export default function Crear() {
     const params = new URLSearchParams({tipo, modeloId, resolucion, duracion: String(duracion), modo});
     let vigente = true;
     setCotizando(true);
-    api<{costo: number}>(`/api/generaciones/costo?${params}`)
-      .then(res => { if (vigente) setCosto(res.costo); })
+    api<{costo: number; costoUsd: number}>(`/api/generaciones/costo?${params}`)
+      .then(res => { if (vigente) { setCosto(res.costo); setCostoUsd(res.costoUsd); } })
       .catch(() => { if (vigente) setCosto(null); })
       .finally(() => { if (vigente) setCotizando(false); });
     return () => { vigente = false; };
@@ -213,6 +214,9 @@ export default function Crear() {
                 <div className="shrink-0 text-right">
                   <div className="text-sm font-bold text-acento-suave">{m.costoBase}+</div>
                   <div className="text-[10px] text-texto2">créditos</div>
+                  {m.costoBaseUsd != null && (
+                    <div className="text-[10px] font-semibold text-exito">≈ ${(m.costoBaseUsd).toFixed(2)} real</div>
+                  )}
                 </div>
               </div>
             </Tarjeta>
@@ -340,7 +344,16 @@ export default function Crear() {
             {cotizando ? (
               <span className="flex items-center gap-1.5 text-texto2"><Spinner /> cotizando…</span>
             ) : costo !== null ? (
-              <span className="font-bold text-acento-suave">{costo} créditos</span>
+              <span className="flex items-center gap-1.5">
+                <span className="font-bold text-acento-suave">{costo} créditos</span>
+                {modelo?.esSimulado ? (
+                  <span className="rounded-full bg-superficie2 px-1.5 py-0 text-[9px] font-bold text-texto2">simulado · sin cargo real</span>
+                ) : (
+                  <span className="rounded-full bg-exito/15 px-1.5 py-0 text-[9px] font-bold text-exito">
+                    ≈ ${(costoUsd ?? 0).toFixed(2)} reales en Replicate
+                  </span>
+                )}
+              </span>
             ) : (
               <span className="text-texto2">—</span>
             )}

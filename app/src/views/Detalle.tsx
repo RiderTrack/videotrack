@@ -214,14 +214,30 @@ export default function Detalle({id}: {id: string}) {
               <span className="font-semibold">{gen.tipo === 'video' ? `${gen.params.duracion}s` : (gen.resultado?.formato ?? '—')}</span>
             </div>
             <div className="flex justify-between py-1"><span className="flex items-center gap-1 text-texto2"><Coins size={12} /> Costo</span><span className="font-bold text-acento-suave">{gen.creditosCosto} cr</span></div>
+            {gen.proveedor === 'replicate' && (
+              <div className="flex justify-between py-1">
+                <span className="flex items-center gap-1 text-texto2">💵 Cobrado por Replicate</span>
+                <span className="font-bold text-exito">
+                  {gen.costoUsd != null
+                    ? `$${gen.costoUsd.toFixed(4)} reales`
+                    : `≈ $${(gen.creditosCosto * 0.01).toFixed(2)} (estimado)`}
+                </span>
+              </div>
+            )}
             <div className="flex justify-between py-1"><span className="flex items-center gap-1 text-texto2"><Clock size={12} /> Semilla</span><span className="font-semibold">{gen.resultado?.semilla ?? '—'}</span></div>
           </div>
         </Tarjeta>
 
-        {/* Nota de simulación */}
-        <div className="mt-3 rounded-xl border border-acento2/25 bg-acento2/8 px-3 py-2 text-[11px] leading-snug text-acento2">
-          Resultado del proveedor SIMULADO. Al conectar Replicate/Seedance real, este espacio muestra el MP4/PNG verdadero.
-        </div>
+        {/* Nota de simulación / cargo real */}
+        {gen.proveedor === 'simulado' ? (
+          <div className="mt-3 rounded-xl border border-acento2/25 bg-acento2/8 px-3 py-2 text-[11px] leading-snug text-acento2">
+            Resultado del proveedor SIMULADO (no se gastó plata). Conectá el token de Replicate en Panel Admin para video real.
+          </div>
+        ) : (
+          <div className="mt-3 rounded-xl border border-exito/25 bg-exito/8 px-3 py-2 text-[11px] leading-snug text-exito">
+            💵 El cargo real de Replicate se descuenta del saldo de TU cuenta (replicate.com/account/billing) — los créditos de la app son solo referencia interna ({gen.creditosCosto} cr = ${(gen.creditosCosto * 0.01).toFixed(2)}).
+          </div>
+        )}
 
         {/* Acciones */}
         <div className="mt-4 flex flex-col gap-2">

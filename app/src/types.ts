@@ -27,6 +27,10 @@ export interface ModeloIA {
   duraciones?: number[];
   modos: ModoGeneracion[];
   costoBase: number;
+  /** Costo base en dólares REALES (créditos × $0.01). */
+  costoBaseUsd?: number;
+  /** Los simulados no gastan plata — la app lo avisa. */
+  esSimulado?: boolean;
 }
 
 export interface ProveedorInfo {
@@ -66,6 +70,8 @@ export interface Generacion {
   params: ParamsGeneracion;
   estado: EstadoGeneracion;
   creditosCosto: number;
+  /** Dólares REALES cobrados por el proveedor (solo generaciones reales). */
+  costoUsd?: number | null;
   error: string | null;
   resultado: ResultadoGeneracion | null;
   creadoEn: string;

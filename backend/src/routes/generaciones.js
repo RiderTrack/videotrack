@@ -12,7 +12,7 @@ import {Router} from 'express';
 import {ApiError} from '../middleware/auth.js';
 import {catalogoPublico} from '../providers/pricing.js';
 import {filaPublica} from '../jobs/cola.js';
-import {calcularCosto} from '../providers/pricing.js';
+import {calcularCosto, creditosAUsd} from '../providers/pricing.js';
 
 export function rutaGeneraciones({db, cola, registro}) {
   const router = Router();
@@ -25,7 +25,7 @@ export function rutaGeneraciones({db, cola, registro}) {
     res.json({modelos: catalogoPublico(activos), proveedores});
   });
 
-  /** Cotización: costo en créditos ANTES de generar (la app lo muestra siempre). */
+  /** Cotización: costo en créditos + dólares reales ANTES de generar. */
   router.get('/costo', (req, res, next) => {
     try {
       const {tipo, modeloId, resolucion, duracion, modo} = req.query;
@@ -33,7 +33,7 @@ export function rutaGeneraciones({db, cola, registro}) {
         tipo: String(tipo), modeloId: String(modeloId),
         resolucion: String(resolucion), duracion: Number(duracion) || 5, modo: String(modo ?? 'texto'),
       });
-      res.json({costo});
+      res.json({costo, costoUsd: creditosAUsd(costo)});
     } catch (err) { next(err); }
   });
 

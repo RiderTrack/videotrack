@@ -225,7 +225,8 @@ export class ReplicateAdapter extends ProviderAdapter {
   async consultarTrabajo(trabajoId) {
     // Resultado ya descargado en una consulta previa.
     if (this.completados.has(trabajoId)) {
-      return {estado: 'exitoso', progreso: 100, resultado: this.completados.get(trabajoId)};
+      const previo = this.completados.get(trabajoId);
+      return {estado: 'exitoso', progreso: 100, resultado: previo.resultado, ...(previo.costoUsd != null ? {costoUsd: previo.costoUsd} : {})};
     }
     if (!this.conectado) {
       return {estado: 'fallido', error: 'Replicate quedó desconectado (falta el token r8_) — se reembolsan los créditos'};
@@ -240,8 +241,12 @@ export class ReplicateAdapter extends ProviderAdapter {
       const url = urlDeSalida(p.output);
       if (!url) return {estado: 'fallido', error: 'Replicate terminó pero no devolvió ningún archivo'};
       const resultado = await this._descargar(url, trabajoId, meta);
-      this.completados.set(trabajoId, resultado);
-      return {estado: 'exitoso', progreso: 100, resultado};
+      // 💵 COSTO REAL: Replicate informa en `cost` los dólares que cobró
+      // por ESTA predicción — es el número de verdad que se muestra en
+      // la app ("te cobró $0.5075"), no una estimación.
+      const costoUsd = typeof p.cost === 'number' && p.cost >= 0 ? p.cost : null;
+      this.completados.set(trabajoId, {resultado, costoUsd});
+      return {estado: 'exitoso', progreso: 100, resultado, ...(costoUsd != null ? {costoUsd} : {})};
     }
     if (p.status === 'failed') {
       return {estado: 'fallido', error: p.error || 'El modelo de Replicate falló al generar (se reembolsan los créditos)'};

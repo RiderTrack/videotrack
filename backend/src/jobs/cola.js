@@ -125,6 +125,11 @@ export function crearCola({db, registro, config}) {
     const estado = await proveedor.consultarTrabajo(fila.proveedor_job_id);
 
     if (estado.estado === 'exitoso') {
+      // 💵 Costo REAL en dólares informado por el proveedor (Replicate
+      // devuelve el monto exacto que cobró por esta predicción).
+      if (estado.costoUsd != null) {
+        db.prepare('UPDATE generaciones SET costo_usd = ? WHERE id = ?').run(estado.costoUsd, fila.id);
+      }
       db.prepare(`UPDATE generaciones SET estado = 'exitoso', resultado = ?, actualizado_en = ? WHERE id = ?`)
         .run(JSON.stringify(estado.resultado), ahoraISO(), fila.id);
     } else if (estado.estado === 'fallido') {
@@ -204,6 +209,8 @@ export function filaPublica(fila) {
     params: JSON.parse(fila.params),
     estado: fila.estado,
     creditosCosto: fila.creditos_costo,
+    // Costo real en dólares que cobró el proveedor (si aplicó).
+    costoUsd: fila.costo_usd ?? null,
     error: fila.error,
     resultado: fila.resultado ? JSON.parse(fila.resultado) : null,
     creadoEn: fila.creado_en,

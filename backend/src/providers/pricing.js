@@ -115,6 +115,14 @@ export function buscarModelo(id) {
   return CATALOGO.find(m => m.id === id) ?? null;
 }
 
+/** Conversión de referencia: 1 crédito = US$0.01. */
+export const USD_POR_CREDITO = 0.01;
+
+/** Cuántos dólares reales representan N créditos. */
+export function creditosAUsd(creditos) {
+  return Math.round(creditos * USD_POR_CREDITO * 100) / 100;
+}
+
 /**
  * Costo en créditos de una generación.
  * Video: creditosPorSegundo[resolucion] × duracion × multiplicadorModo.
@@ -147,17 +155,29 @@ export function calcularCosto({tipo, modeloId, resolucion, duracion = 5, modo = 
  * Catálogo público para la app (precios incluidos).
  * @param {string[]|null} proveedoresActivos si se pasa, se ocultan los
  *   modelos cuyo proveedor no esté conectado (los reales aparecen solo
- *   después de pegar el token r8_…). Los simulados siempre están.
+ *   después de pegar el token r8_…).
+ * Cuando el proveedor REAL (Replicate) está conectado, los simulados se
+ * OCULTAN: con token conectado se genera de verdad y se ve el costo
+ * real — sin mezclar modelos de mentira en la lista.
  */
 export function catalogoPublico(proveedoresActivos = null) {
+  const soloReales = Array.isArray(proveedoresActivos) && proveedoresActivos.includes('replicate');
   return CATALOGO
     .filter(m => proveedoresActivos === null || proveedoresActivos.includes(m.proveedor))
-    .map(m => ({
-      id: m.id, tipo: m.tipo, proveedor: m.proveedor, nombre: m.nombre,
-      descripcion: m.descripcion, resoluciones: m.resoluciones,
-      ...(m.duraciones ? {duraciones: m.duraciones} : {}),
-      modos: m.modos,
-      // Costo base (modo texto, resolución mínima) para mostrar en listas.
-      costoBase: calcularCosto({tipo: m.tipo, modeloId: m.id, resolucion: m.resoluciones[0], duracion: m.duraciones?.[0] ?? 5, modo: 'texto'}),
-    }));
+    .filter(m => !(soloReales && m.proveedor === 'simulado'))
+    .map(m => {
+      const costoBase = calcularCosto({tipo: m.tipo, modeloId: m.id, resolucion: m.resoluciones[0], duracion: m.duraciones?.[0] ?? 5, modo: 'texto'});
+      return {
+        id: m.id, tipo: m.tipo, proveedor: m.proveedor, nombre: m.nombre,
+        descripcion: m.descripcion, resoluciones: m.resoluciones,
+        ...(m.duraciones ? {duraciones: m.duraciones} : {}),
+        modos: m.modos,
+        // Costo base (modo texto, resolución mínima) para mostrar en listas.
+        costoBase,
+        // ¿Cuántos dólares REALES representa? (para mostrar siempre).
+        costoBaseUsd: creditosAUsd(costoBase),
+        // Los simulados no gastan plata: la app lo avisa en la UI.
+        esSimulado: m.proveedor === 'simulado',
+      };
+    });
 }
