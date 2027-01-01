@@ -1,0 +1,125 @@
+name: Build VideoTrack APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      # El runner ubuntu-latest YA trae el Android SDK completo
+      # preinstalado; instalamos defensivamente lo que necesita el
+      # proyecto (compileSdk 34 + build-tools 34.0.0).
+      - name: Setup Android SDK (preinstalado en el runner)
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager 2>/dev/null | head -1)"
+          fi
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          yes | "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null 2>&1 \
+            || echo "⚠️ sdkmanager install falló — confiando en componentes preinstalados"
+
+      - name: Install dependencies (app)
+        working-directory: app
+        run: npm install
+
+      - name: Build web app
+        working-directory: app
+        run: npm run build
+
+      # Los binarios (íconos, splash y gradle-wrapper.jar) viajan en el
+      # repo codificados en base64 con verificación SHA-256 — un comando
+      # los deja en su lugar.
+      - name: Restore Android binaries (iconos + splash + gradle-wrapper)
+        run: python3 app/android/herramientas/restaurar-binarios.py
+
+      - name: Copy web assets to Android
+        working-directory: app
+        run: npx cap sync android
+
+      # 🏷️ Versión: versionName desde package.json y versionCode
+      # monotónico (minutos desde epoch — sube 1 por minuto, cabe en 32 bits).
+      - name: Configure version
+        run: |
+          VERSION=$(node -p "require('./app/package.json').version")
+          VERSION_CODE=$(( $(date -u +%s) / 60 ))
+          sed -i "s/versionCode [0-9]*/versionCode $VERSION_CODE/; s/versionName \"[0-9.]*\"/versionName \"$VERSION\"/" app/android/app/build.gradle
+          echo "✅ versionName $VERSION / versionCode $VERSION_CODE"
+
+      # 🔑 KEYSTORE ESTABLE de la familia Track — vive en signing/ (patrón
+      # WinTrack/PowerTrack/SpeedTrack). Con la clave siempre disponible en
+      # CI, cada build sale con la misma firma → las actualizaciones se
+      # instalan ENCIMA sin desinstalar.
+      - name: Restore signing keystore (estable)
+        run: |
+          if [ -f signing/trackstack.keystore.b64 ]; then
+            echo "✅ Keystore ESTABLE de la familia Track"
+            base64 -d signing/trackstack.keystore.b64 > app/android/release.keystore
+            printf '%s\n' "storeFile=../release.keystore" "storePassword=trackstack123" "keyAlias=trackstack" "keyPassword=trackstack123" > app/android/keystore.properties
+          else
+            echo "⚠️ signing/ no existe — APK sin firmar (no instala)"
+          fi
+
+      - name: Set Gradle permissions
+        run: chmod +x app/android/gradlew
+
+      - name: Build Release APK
+        working-directory: app/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Locate signed APK
+        run: |
+          VERSION=$(node -p "require('./app/package.json').version")
+          APK_SRC="$(ls app/android/app/build/outputs/apk/release/app-release*.apk | head -1)"
+          cp "$APK_SRC" "videotrack-v${VERSION}.apk"
+          echo "✅ APK listo: videotrack-v${VERSION}.apk ($(du -h videotrack-v${VERSION}.apk | cut -f1))"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VideoTrack-APK
+          path: videotrack-v*.apk
+          retention-days: 30
+
+      # 🔗 Release público: el AVISO IN-APP de actualizaciones de la app
+      # consulta releases/latest, compara con su versión instalada y
+      # ofrece descargar el APK. El tag vA.B.C es el formato que parsea.
+      - name: Publish APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(node -p "require('./app/package.json').version")
+          TAG="v${VERSION}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "videotrack-v${VERSION}.apk" --clobber
+          else
+            gh release create "$TAG" "videotrack-v${VERSION}.apk" \
+              --title "VideoTrack v${VERSION}" \
+              --notes "Costo REAL en dólares visible: Replicate informa el monto exacto de cada video, el catálogo muestra los precios reales y con el token conectado solo aparecen modelos reales (sin simulación). El APK se instala ENCIMA de la versión anterior sin desinstalar (firma estable de la familia en \`signing/\`)." \
+              --latest
+          fi
