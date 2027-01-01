@@ -270,7 +270,7 @@ export default function Admin() {
                   </div>
                   <p className="mt-2 flex items-start gap-1 text-[10px] leading-snug text-texto2">
                     <Server size={12} className="mt-0.5 shrink-0" />
-                    Token gratis en replicate.com/account/api-tokens (empieza con r8_). Depositá saldo aparte en replicate.com/account/billing.
+                    Token gratis en replicate.com/account/api-tokens (empieza con r8_). Al conectar vas a ver acá si quedó activo y tu cuenta.
                   </p>
                 </>
               )}
