@@ -1,8 +1,8 @@
 {
   "name": "videotrack-app",
   "private": true,
-  "version": "1.1.0",
-  "versionCode": 2,
+  "version": "1.2.0",
+  "versionCode": 3,
   "type": "module",
   "scripts": {
     "dev": "vite --port=3320 --host=0.0.0.0",

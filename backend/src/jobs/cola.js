@@ -13,7 +13,7 @@
 import {uid, recortar} from '../utils/id.js';
 import {ahoraISO} from '../db.js';
 import {ApiError} from '../middleware/auth.js';
-import {calcularCosto} from '../providers/pricing.js';
+import {buscarModelo, calcularCosto} from '../providers/pricing.js';
 
 export function crearCola({db, registro, config}) {
 
@@ -49,13 +49,18 @@ export function crearCola({db, registro, config}) {
     if (prompt.length < 3) throw new ApiError(400, 'El prompt es obligatorio (mínimo 3 caracteres)');
     if (prompt.length > 2000) throw new ApiError(400, 'El prompt no puede pasar de 2000 caracteres');
 
+    const modelo = buscarModelo(modeloId);
+    if (!modelo) throw new ApiError(400, `Modelo desconocido: ${modeloId}`);
+
     const costo = calcularCosto({tipo, modeloId, resolucion: params.resolucion, duracion: params.duracion ?? 5, modo: params.modo ?? 'texto'});
 
     // Validar referencias (si vienen) antes de cobrar.
     const referenciaIds = Array.isArray(params.referenciaIds) ? params.referenciaIds : [];
+    const refsFila = [];
     for (const refId of referenciaIds) {
-      const ref = db.prepare('SELECT id FROM referencias WHERE id = ? AND usuario_id = ?').get(refId, usuario.id);
+      const ref = db.prepare('SELECT id, tipo, archivo FROM referencias WHERE id = ? AND usuario_id = ?').get(refId, usuario.id);
       if (!ref) throw new ApiError(400, `Referencia inexistente: ${refId}`);
+      refsFila.push(ref);
     }
 
     // Cobro atómico ANTES de despachar (después se reembolsa si falla).
@@ -74,7 +79,7 @@ export function crearCola({db, registro, config}) {
     });
     db.prepare(`INSERT INTO generaciones (id, usuario_id, tipo, proveedor, modelo, params, estado, creditos_costo, creado_en, actualizado_en)
                VALUES (?, ?, ?, ?, ?, ?, 'encolado', ?, ?, ?)`)
-      .run(id, usuario.id, tipo, 'simulado', modeloId, paramsGuardados, costo, ahoraISO(), ahoraISO());
+      .run(id, usuario.id, tipo, modelo.proveedor, modeloId, paramsGuardados, costo, ahoraISO(), ahoraISO());
 
     // Vincular el consumo con la generación (auditoría).
     const mov = db.prepare(`SELECT id FROM movimientos
@@ -85,10 +90,14 @@ export function crearCola({db, registro, config}) {
     }
 
     try {
-      const proveedor = registro.get('simulado');
+      const proveedor = registro.get(modelo.proveedor);
+      if (!proveedor.conectado) {
+        throw new ApiError(400, `Este modelo necesita ${modelo.proveedor} conectado — pegá el token r8_… en Panel Admin → Proveedores`);
+      }
       const {trabajoId} = await proveedor.crearTrabajo({
         tipo, modelo: modeloId,
         params: JSON.parse(paramsGuardados),
+        rutasReferencias: refsFila.map(r => r.archivo),
       });
       db.prepare(`UPDATE generaciones SET estado = 'procesando', proveedor_job_id = ?, actualizado_en = ? WHERE id = ?`)
         .run(trabajoId, ahoraISO(), id);
@@ -157,19 +166,26 @@ export function crearCola({db, registro, config}) {
 
   /**
    * RECUPERACIÓN tras reinicio: trabajos 'encolado'/'procesando' cuyo
-   * proveedor ya no los conoce → fallidos + reembolso.
+   * proveedor ya no los conoce → fallidos + reembolso. Los trabajos de
+   * Replicate viven en la nube: si el token sigue conectado, se
+   * consultan igual y terminan bien; si no, se reembolsan.
    */
   async function recuperarHuerfanos() {
     const pendientes = db.prepare(`SELECT * FROM generaciones WHERE estado IN ('encolado','procesando')`).all();
     let recuperadas = 0;
     for (const fila of pendientes) {
       const proveedor = registro.get(fila.proveedor);
-      if (!proveedor.conectado || fila.proveedor !== 'simulado') continue;
-      const estado = await proveedor.consultarTrabajo(fila.proveedor_job_id);
-      if (estado.estado === 'fallido') {
-        finalizarFallida(fila, 'Servidor reiniciado: trabajo huérfano recuperado');
+      if (fila.proveedor === 'simulado') {
+        const estado = await proveedor.consultarTrabajo(fila.proveedor_job_id);
+        if (estado.estado === 'fallido') {
+          finalizarFallida(fila, 'Servidor reiniciado: trabajo huérfano recuperado');
+          recuperadas += 1;
+        }
+      } else if (!proveedor.conectado) {
+        finalizarFallida(fila, `${fila.proveedor} quedó desconectado — se reembolsa`);
         recuperadas += 1;
       }
+      // Proveedores reales conectados: el polling normal los retoma.
     }
     return recuperadas;
   }

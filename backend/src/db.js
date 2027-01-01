@@ -46,6 +46,17 @@ CREATE TABLE IF NOT EXISTS referencias (
 );
 CREATE INDEX IF NOT EXISTS idx_ref_usuario ON referencias(usuario_id);
 
+-- Tokens de proveedores de IA (ej: Replicate). Se guardan acá cuando
+-- el admin los conecta desde la app; el backend los carga al arrancar.
+-- Nunca viajan al frontend: la API solo devuelve una máscara (r8_••••1234).
+CREATE TABLE IF NOT EXISTS proveedores_tokens (
+  proveedor_id    TEXT PRIMARY KEY,          -- ej: 'replicate'
+  token           TEXT NOT NULL,
+  cuenta          TEXT,                       -- username validado en el proveedor
+  creado_en       TEXT NOT NULL,
+  actualizado_en  TEXT NOT NULL
+);
+
 -- Generaciones (trabajos de video/imagen). El estado se persiste para
 -- sobrevivir reinicios y poder reembolsar trabajos huérfanos.
 CREATE TABLE IF NOT EXISTS generaciones (

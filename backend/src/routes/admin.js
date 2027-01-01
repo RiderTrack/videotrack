@@ -1,15 +1,22 @@
 // ═══════════════════════════════════════════════════════════
 // VideoTrack — Rutas de administración (solo rol admin)
-// GET  /api/admin/stats        métricas globales
-// GET  /api/admin/usuarios     listado con saldo
-// POST /api/admin/usuarios/:id/creditos   ajuste (+ o −) con motivo
-// GET  /api/admin/generaciones todas las generaciones
-// GET  /api/admin/proveedores  estado de los proveedores
+// GET    /api/admin/stats        métricas globales
+// GET    /api/admin/usuarios     listado con saldo
+// POST   /api/admin/usuarios/:id/creditos   ajuste (+ o −) con motivo
+// GET    /api/admin/generaciones todas las generaciones
+// GET    /api/admin/proveedores  estado de los proveedores
+// PUT    /api/admin/proveedores/replicate/token   conectar token r8_…
+// DELETE /api/admin/proveedores/replicate/token   desconectar
 // ═══════════════════════════════════════════════════════════
 
 import {Router} from 'express';
 import {ApiError, requerirAdmin} from '../middleware/auth.js';
 import {filaPublica} from '../jobs/cola.js';
+import {ahoraISO} from '../db.js';
+
+function enmascarar(token) {
+  return `${token.slice(0, 3)}••••${token.slice(-4)}`;
+}
 
 export function rutaAdmin({db, cola, registro}) {
   const router = Router();
@@ -67,6 +74,36 @@ export function rutaAdmin({db, cola, registro}) {
 
   router.get('/proveedores', (_req, res) => {
     res.json({proveedores: registro.listar()});
+  });
+
+  // Conectar Replicate: valida el token contra la API real ANTES de
+  // guardarlo. Si es válido, queda persistido y sobrevive reinicios.
+  router.put('/proveedores/replicate/token', async (req, res, next) => {
+    try {
+      const token = String(req.body?.token ?? '').trim();
+      if (!token.startsWith('r8_')) {
+        throw new ApiError(400, 'El token de Replicate empieza con "r8_" — copialo completo de replicate.com/account/api-tokens');
+      }
+      if (token.length < 12) {
+        throw new ApiError(400, 'El token parece incompleto — copialo completo de replicate.com/account/api-tokens');
+      }
+      const adaptador = registro.get('replicate');
+      const {cuenta} = await adaptador.validarToken(token);
+      db.prepare(`INSERT INTO proveedores_tokens (proveedor_id, token, cuenta, creado_en, actualizado_en)
+                 VALUES ('replicate', ?, ?, ?, ?)
+                 ON CONFLICT(proveedor_id) DO UPDATE SET
+                   token = excluded.token, cuenta = excluded.cuenta, actualizado_en = excluded.actualizado_en`)
+        .run(token, cuenta, ahoraISO(), ahoraISO());
+      registro.setTokenProveedor('replicate', token, cuenta);
+      res.json({conectado: true, token: enmascarar(token), cuenta});
+    } catch (err) { next(err); }
+  });
+
+  // Desconectar Replicate: borra el token guardado y bloquea los modelos reales.
+  router.delete('/proveedores/replicate/token', (_req, res) => {
+    db.prepare('DELETE FROM proveedores_tokens WHERE proveedor_id = ?').run('replicate');
+    registro.borrarTokenProveedor('replicate');
+    res.json({conectado: false});
   });
 
   return router;

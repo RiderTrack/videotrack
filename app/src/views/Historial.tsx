@@ -6,7 +6,7 @@ import {useCallback, useEffect, useState} from 'react';
 import {Film, History, ImageIcon} from 'lucide-react';
 import {useNav} from '../App';
 import {useCreditos} from '../core/creditos';
-import {api} from '../core/api';
+import {api, urlArchivo} from '../core/api';
 import {Header} from '../components/layout';
 import {Estado, Tarjeta, Vacia} from '../components/ui';
 import type {Generacion, TipoGeneracion} from '../types';
@@ -73,7 +73,7 @@ export default function Historial() {
                 <div className="flex items-center gap-3">
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-borde bg-superficie2">
                     {g.resultado ? (
-                      <img src={g.resultado.poster} alt="" className="h-full w-full object-cover" />
+                      <img src={urlArchivo(g.resultado.poster)} alt="" className="h-full w-full object-cover" />
                     ) : g.tipo === 'video' ? <Film size={22} className="text-acento" /> : <ImageIcon size={22} className="text-acento2" />}
                   </div>
                   <div className="min-w-0 flex-1">

@@ -22,7 +22,7 @@ import {rutaAdmin} from './routes/admin.js';
 export function crearApp(overrides = {}) {
   const config = crearConfig(overrides);
   const db = crearDb(overrides.dbPath ?? config.dbPath);
-  const registro = crearRegistro(config);
+  const registro = crearRegistro(config, db);
   const cola = crearCola({db, registro, config});
   const auth = requerirAuth(db, config);
 
@@ -55,7 +55,7 @@ export function crearApp(overrides = {}) {
 
   app.get('/api/salud', (_req, res) => {
     res.json({
-      ok: true, servicio: 'videotrack-backend', version: '0.1.0',
+      ok: true, servicio: 'videotrack-backend', version: '1.2.0',
       hora: new Date().toISOString(),
     });
   });

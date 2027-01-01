@@ -34,6 +34,9 @@ export interface ProveedorInfo {
   nombre: string;
   conectado: boolean;
   requerimiento: string;
+  /** Solo Replicate conectado: máscara del token y usuario de la cuenta. */
+  token?: string;
+  cuenta?: string;
 }
 
 export interface ParamsGeneracion {
@@ -46,6 +49,8 @@ export interface ParamsGeneracion {
 
 export interface ResultadoGeneracion {
   poster: string;
+  /** MP4 real (proveedores reales); en simulado no existe. */
+  video?: string;
   formato: string;
   duracion: number | null;
   resolucion: string;

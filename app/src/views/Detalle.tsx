@@ -8,7 +8,7 @@ import {AlertTriangle, Ban, Clock, Coins, Film, ImageIcon, MonitorPlay, Pause, P
 import {useNav} from '../App';
 import {useCreditos} from '../core/creditos';
 import {useToast} from '../core/toast';
-import {api, urlServidor} from '../core/api';
+import {api, urlArchivo} from '../core/api';
 import {Header} from '../components/layout';
 import {Boton, Estado, Tarjeta} from '../components/ui';
 import type {Generacion} from '../types';
@@ -81,7 +81,7 @@ export default function Detalle({id}: {id: string}) {
 
   const compartir = async () => {
     if (!gen?.resultado) return;
-    const url = `${urlServidor()}${gen.resultado.poster}`;
+    const url = urlArchivo(gen.resultado.video ?? gen.resultado.poster) ?? '';
     try {
       if (navigator.share) {
         await navigator.share({title: 'VideoTrack', text: gen.params.prompt, url});
@@ -130,9 +130,20 @@ export default function Detalle({id}: {id: string}) {
         {/* Marco del resultado */}
         <div className="relative overflow-hidden rounded-2xl border border-borde bg-black">
           <div className="relative aspect-video w-full">
-            {gen.resultado ? (
+            {gen.resultado?.video ? (
+              // Resultado REAL: reproductor de video con controles.
+              <video
+                key={gen.id}
+                src={urlArchivo(gen.resultado.video)}
+                poster={gen.resultado.poster !== gen.resultado.video ? urlArchivo(gen.resultado.poster) : undefined}
+                controls
+                autoPlay
+                playsInline
+                className="h-full w-full bg-black object-contain"
+              />
+            ) : gen.resultado ? (
               <>
-                <img src={gen.resultado.poster} alt={gen.params.prompt} className="h-full w-full object-cover" />
+                <img src={urlArchivo(gen.resultado.poster)} alt={gen.params.prompt} className="h-full w-full object-cover" />
                 {gen.tipo === 'video' && gen.estado === 'exitoso' && (
                   <button
                     onClick={() => setReproduciendo(r => !r)}
@@ -162,7 +173,11 @@ export default function Detalle({id}: {id: string}) {
                 <p className="animar-pulso text-sm font-semibold text-texto2">
                   {gen.estado === 'encolado' ? 'Encolando…' : 'Generando tu escena…'}
                 </p>
-                <p className="text-xs text-texto2/60">El proveedor simula 4–9 segundos de trabajo</p>
+                <p className="text-xs text-texto2/60">
+                  {gen.proveedor === 'simulado'
+                    ? 'El proveedor simula 4–9 segundos de trabajo'
+                    : 'Replicate está generando tu video real (1–3 min)'}
+                </p>
               </div>
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center gap-2">

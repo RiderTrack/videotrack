@@ -89,17 +89,29 @@ Desde la **v1.1.0** la app se actualiza sola:
 
 Para publicar una versión nueva: subir `version` en `app/package.json` y `versionCode`/`versionName` en `app/android/app/build.gradle`, compilar y crear un release con el APK adjunto.
 
+## Video real con Replicate
+
+Desde la **v1.2.0** la app genera video/imagen REALES:
+
+- En **Panel Admin → Proveedores** se pega el token `r8_…` de Replicate: se valida al instante contra la API y queda guardado en la tabla `proveedores_tokens` (sobrevive reinicios). El token completo nunca vuelve a la app: solo una máscara `r8_••••1234`.
+- Con Replicate conectado aparecen en **Crear** los modelos reales: Seedance 2.6 Flash, Seedance 2.0 Pro y Seedream 4 (ByteDance), con precios en créditos equivalentes al costo real por segundo.
+- Los MP4/JPG resultantes se guardan en el servidor (`uploads/resultados/`) y la app los reproduce integrados.
+- Si el proveedor falla, cancela o queda desconectado, los créditos se reembolsan solos.
+
+También se puede precargar el token con la variable de entorno `REPLICATE_API_TOKEN` (opcional; el guardado desde la app tiene prioridad).
+
 ## APKs oficiales
 
 | Versión | Archivo | SHA-256 |
 | --- | --- | --- |
+| 1.2.0 | `videotrack-v1.2.0.apk` | `73b047c5f3581faa1c46798b60ebd70c972a21fc9d47f006402492d584078f67` |
 | 1.1.0 | `videotrack-v1.1.0.apk` | `1928536d4f3a557df485ad820d4483330f802cf60c6a6590981217e5a1c27c5f` |
 | 1.0 | `videotrack-v1.0.apk` | `51961c81d5ac478271e172c84d5921bb70e06983ee535e11575ba29378d61317` |
 
-Firma: esquemas v1 + v2/v3, keystore propio (`videotrack`, alias `videotrack`). La v1.1.0 se instala encima de la v1.0 sin desinstalar (mismo certificado).
+Firma: esquemas v1 + v2/v3, keystore propio (`videotrack`, alias `videotrack`). Cada versión se instala encima de la anterior sin desinstalar (mismo certificado).
 
 ## Seguridad
 
 - `.env`, `keystore.properties` y `*.keystore` estan ignorados: **nunca** al repo.
 - El secreto JWT vive solo en el servidor (ver `backend/.env.example`).
-- Los tokens de proveedores de IA (cuando se conecten) van en variables de entorno del backend, nunca dentro de la app.
+- El token de Replicate se guarda SOLO en el servidor (tabla `proveedores_tokens`): la app nunca lo ve completo ni lo incluye en el APK.

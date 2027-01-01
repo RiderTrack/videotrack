@@ -7,7 +7,7 @@ import {Coins, Film, ImageIcon, PlayCircle, Plus, TrendingUp, Wallet} from 'luci
 import {useNav} from '../App';
 import {useAuth} from '../core/auth';
 import {useCreditos} from '../core/creditos';
-import {api, probarServidor} from '../core/api';
+import {api, probarServidor, urlArchivo} from '../core/api';
 import {Header} from '../components/layout';
 import {Boton, Estado, KPI, Tarjeta, Vacia} from '../components/ui';
 import type {Generacion} from '../types';
@@ -101,7 +101,7 @@ export default function Dashboard() {
                 <div className="flex items-center gap-3">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-borde bg-superficie2">
                     {g.resultado ? (
-                      <img src={g.resultado.poster} alt="" className="h-full w-full object-cover" />
+                      <img src={urlArchivo(g.resultado.poster)} alt="" className="h-full w-full object-cover" />
                     ) : g.tipo === 'video' ? <Film size={20} className="text-acento" /> : <ImageIcon size={20} className="text-acento2" />}
                   </div>
                   <div className="min-w-0 flex-1">

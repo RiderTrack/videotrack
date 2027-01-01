@@ -18,7 +18,11 @@ export function rutaGeneraciones({db, cola, registro}) {
   const router = Router();
 
   router.get('/modelos', (_req, res) => {
-    res.json({modelos: catalogoPublico(), proveedores: registro.listar()});
+    const proveedores = registro.listar();
+    // Los modelos reales solo se ofrecen cuando su proveedor está conectado
+    // (los simulados siempre). Así nadie elige "video real" sin token.
+    const activos = proveedores.filter(p => p.conectado).map(p => p.id);
+    res.json({modelos: catalogoPublico(activos), proveedores});
   });
 
   /** Cotización: costo en créditos ANTES de generar (la app lo muestra siempre). */

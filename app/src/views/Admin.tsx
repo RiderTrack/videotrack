@@ -4,7 +4,7 @@
 // ═══════════════════════════════════════════════════════════
 
 import {useCallback, useEffect, useState, type ReactNode} from 'react';
-import {BarChart3, CheckCircle2, Clapperboard, Coins, Server, Users, XCircle} from 'lucide-react';
+import {BarChart3, CheckCircle2, Clapperboard, Coins, Link2, Loader2, PlugZap, Server, Users, XCircle} from 'lucide-react';
 import {useNav} from '../App';
 import {useAuth} from '../core/auth';
 import {useToast} from '../core/toast';
@@ -32,6 +32,12 @@ export default function Admin() {
   const [motivo, setMotivo] = useState('');
   const [ajustando, setAjustando] = useState(false);
 
+  // Conexión de Replicate
+  const [replicate, setReplicate] = useState<ProveedorInfo | null>(null);
+  const [token, setToken] = useState('');
+  const [probando, setProbando] = useState(false);
+  const [desconectando, setDesconectando] = useState(false);
+
   const cargar = useCallback(async () => {
     setCargando(true);
     try {
@@ -42,7 +48,9 @@ export default function Admin() {
       } else if (pestana === 'generaciones') {
         setGeneraciones((await api<{generaciones: Generacion[]}>('/api/admin/generaciones')).generaciones);
       } else {
-        setProveedores((await api<{proveedores: ProveedorInfo[]}>('/api/admin/proveedores')).proveedores);
+        const res = await api<{proveedores: ProveedorInfo[]}>('/api/admin/proveedores');
+        setProveedores(res.proveedores);
+        setReplicate(res.proveedores.find(p => p.id === 'replicate') ?? null);
       }
     } catch (err) {
       mostrar('error', err instanceof ApiError ? err.message : 'Error cargando datos');
@@ -61,6 +69,39 @@ export default function Admin() {
       </div>
     );
   }
+
+  const conectarReplicate = async () => {
+    const t = token.trim();
+    if (!t.startsWith('r8_')) {
+      mostrar('error', 'El token de Replicate empieza con "r8_" — copialo completo de replicate.com/account/api-tokens');
+      return;
+    }
+    setProbando(true);
+    try {
+      const res = await api<{conectado: boolean; token: string; cuenta: string}>(
+        '/api/admin/proveedores/replicate/token', {metodo: 'PUT', cuerpo: {token: t}});
+      setReplicate(prev => prev ? {...prev, conectado: true, token: res.token, cuenta: res.cuenta} : prev);
+      setToken('');
+      mostrar('exito', `Replicate conectado como "${res.cuenta}" — ya podés generar video real`);
+    } catch (err) {
+      mostrar('error', err instanceof ApiError ? err.message : 'No se pudo conectar con Replicate');
+    } finally {
+      setProbando(false);
+    }
+  };
+
+  const desconectarReplicate = async () => {
+    setDesconectando(true);
+    try {
+      await api('/api/admin/proveedores/replicate/token', {metodo: 'DELETE'});
+      setReplicate(prev => prev ? {...prev, conectado: false, token: undefined, cuenta: undefined} : prev);
+      mostrar('info', 'Replicate desconectado — los modelos reales quedan bloqueados');
+    } catch (err) {
+      mostrar('error', err instanceof ApiError ? err.message : 'No se pudo desconectar');
+    } finally {
+      setDesconectando(false);
+    }
+  };
 
   const confirmarAjuste = async () => {
     if (!objetivo) return;
@@ -175,7 +216,68 @@ export default function Admin() {
         {/* Proveedores */}
         {pestana === 'proveedores' && (
           <div className="flex flex-col gap-2">
-            {proveedores.map(p => (
+            {/* Tarjeta principal: Replicate (video real) */}
+            <Tarjeta className="!border-acento/25">
+              <div className="flex items-center gap-3">
+                <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${replicate?.conectado ? 'bg-exito/15 text-exito' : 'bg-superficie2 text-texto2/60'}`}>
+                  {replicate?.conectado ? <PlugZap size={16} /> : <Link2 size={16} />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold">Replicate · video real</p>
+                  <p className="text-[11px] text-texto2">Seedance 2.6 Flash · Seedance 2.0 Pro · Seedream 4</p>
+                </div>
+                <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${replicate?.conectado ? 'bg-exito/10 text-exito' : 'bg-superficie2 text-texto2'}`}>
+                  {replicate?.conectado ? 'activo' : 'pendiente'}
+                </span>
+              </div>
+
+              {replicate?.conectado ? (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-exito/25 bg-exito/5 px-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate font-mono text-xs text-exito">{replicate.token}</p>
+                    <p className="truncate text-[10px] text-texto2">cuenta: {replicate.cuenta}</p>
+                  </div>
+                  <button
+                    onClick={desconectarReplicate}
+                    disabled={desconectando}
+                    className="shrink-0 text-[10px] font-bold text-error hover:opacity-80 disabled:opacity-50"
+                  >
+                    {desconectando ? 'quitando…' : 'desconectar'}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="mt-3">
+                    <input
+                      value={token}
+                      onChange={e => setToken(e.target.value)}
+                      placeholder="r8_…"
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      className="w-full rounded-xl border border-borde bg-superficie px-3 py-2.5 font-mono text-xs text-texto outline-none transition-colors placeholder:text-texto2/50 focus:border-acento"
+                    />
+                  </div>
+                  <div className="mt-2 flex items-center gap-2">
+                    <button
+                      onClick={conectarReplicate}
+                      disabled={probando || token.trim().length < 10}
+                      className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-acento px-3 py-2.5 text-xs font-bold text-white transition-all hover:opacity-90 disabled:opacity-50"
+                    >
+                      {probando ? <Loader2 size={14} className="animate-spin" /> : <PlugZap size={14} />}
+                      {probando ? 'Probando token…' : 'Conectar y probar'}
+                    </button>
+                  </div>
+                  <p className="mt-2 flex items-start gap-1 text-[10px] leading-snug text-texto2">
+                    <Server size={12} className="mt-0.5 shrink-0" />
+                    Token gratis en replicate.com/account/api-tokens (empieza con r8_). Depositá saldo aparte en replicate.com/account/billing.
+                  </p>
+                </>
+              )}
+            </Tarjeta>
+
+            {/* Resto de proveedores (solo lectura) */}
+            {proveedores.filter(p => p.id !== 'replicate').map(p => (
               <Tarjeta key={p.id}>
                 <div className="flex items-center gap-3">
                   <span className={`flex h-9 w-9 items-center justify-center rounded-lg ${p.conectado ? 'bg-exito/15 text-exito' : 'bg-superficie2 text-texto2/60'}`}>
@@ -191,6 +293,10 @@ export default function Admin() {
                 </div>
               </Tarjeta>
             ))}
+
+            <p className="mt-1 text-center text-[10px] leading-snug text-texto2">
+              Con Replicate activo, los modelos reales aparecen en Crear automáticamente.
+            </p>
           </div>
         )}
       </div>

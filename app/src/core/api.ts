@@ -31,6 +31,15 @@ export function setUrlServidor(url: string) {
   localStorage.setItem(CLAVE_SERVIDOR, url.replace(/\/+$/, ''));
 }
 
+/** Resuelve rutas de archivos (/archivos/…) contra el servidor real.
+ *  En el APK el origen de la página no es el backend: sin esto, pósters
+ *  y MP4 no cargan. Rutas absolutas y data: pasan sin tocar. */
+export function urlArchivo(ruta?: string | null): string | undefined {
+  if (!ruta) return undefined;
+  if (/^(https?:|data:|blob:)/.test(ruta)) return ruta;
+  return `${urlServidor()}${ruta}`;
+}
+
 export function getToken(): string | null {
   return localStorage.getItem(CLAVE_TOKEN);
 }

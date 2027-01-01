@@ -10,10 +10,10 @@ import {Coins, Film, ImageIcon, ImagePlus, Loader2, Paperclip, Play, Upload, Use
 import {useNav} from '../App';
 import {useCreditos} from '../core/creditos';
 import {useToast} from '../core/toast';
-import {api, ApiError} from '../core/api';
+import {api, ApiError, urlArchivo} from '../core/api';
 import {Header} from '../components/layout';
 import {AreaTexto, Boton, Modal, Spinner, Tarjeta} from '../components/ui';
-import type {Generacion, ModeloIA, ModoGeneracion, Referencia, TipoGeneracion} from '../types';
+import type {Generacion, ModeloIA, ModoGeneracion, ProveedorInfo, Referencia, TipoGeneracion} from '../types';
 
 interface InfoModo {id: ModoGeneracion; etiqueta: string; icono: typeof Film; ayuda: string}
 const MODOS: InfoModo[] = [
@@ -37,6 +37,7 @@ export default function Crear() {
 
   const [tipo, setTipo] = useState<TipoGeneracion>('video');
   const [modelos, setModelos] = useState<ModeloIA[]>([]);
+  const [proveedores, setProveedores] = useState<ProveedorInfo[]>([]);
   const [modeloId, setModeloId] = useState<string>('');
   const [modo, setModo] = useState<ModoGeneracion>('texto');
   const [prompt, setPrompt] = useState('');
@@ -58,13 +59,22 @@ export default function Crear() {
 
   // Catálogo + referencias al montar.
   useEffect(() => {
-    api<{modelos: ModeloIA[]}>('/api/generaciones/modelos')
-      .then(res => setModelos(res.modelos))
+    api<{modelos: ModeloIA[]; proveedores?: ProveedorInfo[]}>('/api/generaciones/modelos')
+      .then(res => {
+        setModelos(res.modelos);
+        setProveedores(res.proveedores ?? []);
+      })
       .catch(() => mostrar('error', 'No se pudo cargar el catálogo de modelos'));
     api<{referencias: Referencia[]}>('/api/referencias')
       .then(res => setReferencias(res.referencias))
       .catch(() => {});
   }, [mostrar]);
+
+  // ¿El proveedor del modelo está conectado? (si no aparece, se asume activo)
+  const proveedorConectado = useCallback(
+    (m: ModeloIA) => proveedores.find(p => p.id === m.proveedor)?.conectado !== false,
+    [proveedores],
+  );
 
   // Al cambiar de tipo: primer modelo + valores por defecto.
   useEffect(() => {
@@ -102,6 +112,9 @@ export default function Crear() {
   const requiereReferencia = modo === 'imagen' || modo === 'referencia' || modo === 'plantilla';
   const refTipoNecesario: 'imagen' | 'video' = modo === 'plantilla' ? 'video' : 'imagen';
   const refsValidas = seleccionadas.filter(sid => referencias.find(r => r.id === sid)?.tipo === refTipoNecesario);
+  // Modelo real elegido pero Replicate desconectado (pasa si se desconecta
+  // a mitad de camino): bloqueo con aviso antes de cobrar.
+  const modeloBloqueado = modelo !== null && !proveedorConectado(modelo);
   const listoParaGenerar = Boolean(
     prompt.trim().length >= 3 && costo !== null && (!requiereReferencia || refsValidas.length > 0) && !generando,
   );
@@ -129,6 +142,10 @@ export default function Crear() {
 
   const generar = async () => {
     if (!listoParaGenerar) return;
+    if (modeloBloqueado) {
+      mostrar('error', 'Este modelo necesita Replicate conectado — pegá el token r8_… en Panel Admin → Proveedores');
+      return;
+    }
     setGenerando(true);
     try {
       const res = await api<{generacion: Generacion}>('/api/generaciones', {
@@ -178,7 +195,14 @@ export default function Crear() {
             <Tarjeta key={m.id} onClick={() => setModeloId(m.id)} className={modeloId === m.id ? '!border-acento/60 !bg-acento/8' : ''}>
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-sm font-bold">{m.nombre}</div>
+                  <div className="flex items-center gap-1.5">
+                    <div className="text-sm font-bold">{m.nombre}</div>
+                    {m.proveedor === 'replicate' && (
+                      <span className={`rounded-full px-1.5 py-0 text-[9px] font-bold ${proveedorConectado(m) ? 'bg-exito/15 text-exito' : 'bg-aviso/15 text-aviso'}`}>
+                        {proveedorConectado(m) ? 'real' : 'sin conectar'}
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-0.5 text-[11px] leading-snug text-texto2">{m.descripcion}</p>
                   <div className="mt-1.5 flex flex-wrap gap-1">
                     {m.resoluciones.map(r => (
@@ -252,7 +276,7 @@ export default function Crear() {
                 return (
                   <div key={id} className="relative h-16 w-16 overflow-hidden rounded-xl border border-acento/50">
                     {r.tipo === 'imagen'
-                      ? <img src={r.url} alt="" className="h-full w-full object-cover" />
+                      ? <img src={urlArchivo(r.url)} alt="" className="h-full w-full object-cover" />
                       : <div className="flex h-full w-full items-center justify-center bg-superficie2 text-acento2"><Video size={22} /></div>}
                     <button onClick={() => alternarRef(id)} className="absolute inset-x-0 bottom-0 bg-black/70 py-0.5 text-[9px] font-bold text-error">quitar</button>
                   </div>
@@ -371,7 +395,7 @@ export default function Crear() {
               >
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-borde bg-superficie2">
                   {r.tipo === 'imagen'
-                    ? <img src={r.url} alt="" className="h-full w-full object-cover" />
+                    ? <img src={urlArchivo(r.url)} alt="" className="h-full w-full object-cover" />
                     : <Video size={20} className="text-acento2" />}
                 </div>
                 <div className="min-w-0 flex-1">

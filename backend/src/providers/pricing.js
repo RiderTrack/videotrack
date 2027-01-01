@@ -14,6 +14,12 @@
 
 import {ApiError} from '../middleware/auth.js';
 
+// Catálogo: los modelos simulados replican las tarifas REALES y los
+// modelos "rep-*" llaman a Replicate de verdad (1 crédito = US$0.01):
+//   · Seedance 2.6 Flash  720p $0.1015/s → 10 cr/s · 1080p $0.2041/s → 20 cr/s
+//   · Seedance 2.0        480p $0.08/s → 8 cr/s · 720p $0.18/s → 18 cr/s · 1080p $0.45/s → 45 cr/s
+//   · Seedream 4 (imagen) $0.03 → 3 créditos
+// Cuando Replicate cambia tarifas basta mantener esta tabla sincronizada.
 const CATALOGO = [
   {
     id: 'sim-seedance-flash',
@@ -63,6 +69,42 @@ const CATALOGO = [
     creditos: {'1024x1024': 3, '1280x720': 4, '720x1280': 4},
     multiplicadorModo: {texto: 1, imagen: 1.2},
   },
+  // ── Modelos REALES (Replicate) — aparecen solo cuando el token r8_ está conectado ──
+  {
+    id: 'rep-seedance-flash',
+    tipo: 'video',
+    proveedor: 'replicate',
+    nombre: 'Seedance 2.6 Flash',
+    descripcion: 'Video real con audio nativo. El equilibrio precio/calidad.',
+    resoluciones: ['720p', '1080p'],
+    duraciones: [5, 10],
+    modos: ['texto', 'imagen', 'referencia'],
+    creditosPorSegundo: {'720p': 10, '1080p': 20},
+    multiplicadorModo: {texto: 1, imagen: 1, referencia: 1},
+  },
+  {
+    id: 'rep-seedance-pro',
+    tipo: 'video',
+    proveedor: 'replicate',
+    nombre: 'Seedance 2.0 Pro',
+    descripcion: 'Máxima calidad real con audio nativo, hasta 15 segundos.',
+    resoluciones: ['480p', '720p', '1080p'],
+    duraciones: [5, 10, 15],
+    modos: ['texto', 'imagen', 'referencia'],
+    creditosPorSegundo: {'480p': 8, '720p': 18, '1080p': 45},
+    multiplicadorModo: {texto: 1, imagen: 1, referencia: 1},
+  },
+  {
+    id: 'rep-seedream-4',
+    tipo: 'imagen',
+    proveedor: 'replicate',
+    nombre: 'Seedream 4',
+    descripcion: 'Imágenes fotorrealistas reales a partir de texto o foto.',
+    resoluciones: ['1024x1024', '1280x720', '720x1280'],
+    modos: ['texto', 'imagen'],
+    creditos: {'1024x1024': 3, '1280x720': 4, '720x1280': 4},
+    multiplicadorModo: {texto: 1, imagen: 1},
+  },
 ];
 
 export function listarModelos() {
@@ -101,14 +143,21 @@ export function calcularCosto({tipo, modeloId, resolucion, duracion = 5, modo = 
   return Math.max(1, creditos);
 }
 
-/** Catálogo público para la app (precios incluidos). */
-export function catalogoPublico() {
-  return CATALOGO.map(m => ({
-    id: m.id, tipo: m.tipo, proveedor: m.proveedor, nombre: m.nombre,
-    descripcion: m.descripcion, resoluciones: m.resoluciones,
-    ...(m.duraciones ? {duraciones: m.duraciones} : {}),
-    modos: m.modos,
-    // Costo base (modo texto, resolución mínima) para mostrar en listas.
-    costoBase: calcularCosto({tipo: m.tipo, modeloId: m.id, resolucion: m.resoluciones[0], duracion: m.duraciones?.[0] ?? 5, modo: 'texto'}),
-  }));
+/**
+ * Catálogo público para la app (precios incluidos).
+ * @param {string[]|null} proveedoresActivos si se pasa, se ocultan los
+ *   modelos cuyo proveedor no esté conectado (los reales aparecen solo
+ *   después de pegar el token r8_…). Los simulados siempre están.
+ */
+export function catalogoPublico(proveedoresActivos = null) {
+  return CATALOGO
+    .filter(m => proveedoresActivos === null || proveedoresActivos.includes(m.proveedor))
+    .map(m => ({
+      id: m.id, tipo: m.tipo, proveedor: m.proveedor, nombre: m.nombre,
+      descripcion: m.descripcion, resoluciones: m.resoluciones,
+      ...(m.duraciones ? {duraciones: m.duraciones} : {}),
+      modos: m.modos,
+      // Costo base (modo texto, resolución mínima) para mostrar en listas.
+      costoBase: calcularCosto({tipo: m.tipo, modeloId: m.id, resolucion: m.resoluciones[0], duracion: m.duraciones?.[0] ?? 5, modo: 'texto'}),
+    }));
 }
