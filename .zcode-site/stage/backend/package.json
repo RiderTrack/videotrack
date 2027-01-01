@@ -1,0 +1,22 @@
+{
+  "name": "videotrack-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "VideoTrack — Backend API: usuarios, créditos, generaciones y proveedores de IA (simulado)",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

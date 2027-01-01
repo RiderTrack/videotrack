@@ -55,7 +55,7 @@ export function crearApp(overrides = {}) {
 
   app.get('/api/salud', (_req, res) => {
     res.json({
-      ok: true, servicio: 'videotrack-backend', version: '1.3.0',
+      ok: true, servicio: 'videotrack-backend', version: '1.4.0',
       hora: new Date().toISOString(),
     });
   });
